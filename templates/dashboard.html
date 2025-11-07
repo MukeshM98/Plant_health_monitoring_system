@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard - Plant Health Monitor{% endblock %}
+
+{% block content %}
+<div class="container mx-auto px-4">
+    <h1 class="text-4xl font-bold mb-8 neon-text orbitron">Dashboard</h1>
+    
+    <!-- KPI Cards -->
+    <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
+        <div class="glass-card p-6">
+            <h3 class="text-gray-400 text-sm mb-2">Avg Zone Score</h3>
+            <p class="text-3xl font-bold neon-text" id="avg-score">--</p>
+        </div>
+        <div class="glass-card p-6">
+            <h3 class="text-gray-400 text-sm mb-2">Detections Today</h3>
+            <p class="text-3xl font-bold neon-text" id="detections-today">--</p>
+        </div>
+        <div class="glass-card p-6">
+            <h3 class="text-gray-400 text-sm mb-2">Healthy %</h3>
+            <p class="text-3xl font-bold text-green-400" id="healthy-pct">--</p>
+        </div>
+        <div class="glass-card p-6">
+            <h3 class="text-gray-400 text-sm mb-2">Stressed %</h3>
+            <p class="text-3xl font-bold text-red-400" id="stressed-pct">--</p>
+        </div>
+    </div>
+    
+    <!-- Charts -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
+        <div class="glass-card p-6">
+            <h3 class="text-xl font-semibold mb-4 neon-text">Zone Score Trend</h3>
+            <div id="zone-score-chart" style="height: 300px;"></div>
+        </div>
+        <div class="glass-card p-6">
+            <h3 class="text-xl font-semibold mb-4 neon-text">Detections by Class</h3>
+            <div id="detections-chart" style="height: 300px;"></div>
+        </div>
+    </div>
+    
+    <!-- Alerts Ticker -->
+    <div class="glass-card p-6">
+        <h3 class="text-xl font-semibold mb-4 neon-text">Recent Alerts</h3>
+        <div id="alerts-list" class="space-y-2">
+            <p class="text-gray-500">Loading alerts...</p>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    // Load dashboard data
+    async function loadDashboard() {
+        try {
+            // Fetch alerts
+            const alertsRes = await fetch('/api/alerts');
+            const alertsData = await alertsRes.json();
+            
+            const alertsList = document.getElementById('alerts-list');
+            if (alertsData.alerts && alertsData.alerts.length > 0) {
+                alertsList.innerHTML = alertsData.alerts.slice(0, 5).map(alert => `
+                    <div class="flex items-center justify-between p-3 rounded border border-cyan-900/30">
+                        <span class="text-sm">${alert.message}</span>
+                        <span class="text-xs text-gray-500">${new Date(alert.created_at).toLocaleString()}</span>
+                    </div>
+                `).join('');
+            } else {
+                alertsList.innerHTML = '<p class="text-gray-500">No recent alerts</p>';
+            }
+            
+            // Update KPIs (simplified - would fetch from APIs)
+            document.getElementById('avg-score').textContent = '82';
+            document.getElementById('detections-today').textContent = '12';
+            document.getElementById('healthy-pct').textContent = '68%';
+            document.getElementById('stressed-pct').textContent = '15%';
+            
+            // Create charts
+            Plotly.newPlot('zone-score-chart', [{
+                x: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+                y: [75, 78, 82, 80, 85, 83, 82],
+                type: 'scatter',
+                mode: 'lines+markers',
+                line: { color: '#00eaff', width: 3 },
+                marker: { size: 8 }
+            }], {
+                paper_bgcolor: 'rgba(0,0,0,0)',
+                plot_bgcolor: 'rgba(0,0,0,0)',
+                font: { color: '#cfd0ff' },
+                xaxis: { gridcolor: 'rgba(0,234,255,0.1)' },
+                yaxis: { gridcolor: 'rgba(0,234,255,0.1)' }
+            });
+            
+            Plotly.newPlot('detections-chart', [{
+                x: ['Healthy', 'Early Blight', 'Late Blight', 'Bacterial Spot', 'Leaf Mold'],
+                y: [45, 12, 8, 6, 4],
+                type: 'bar',
+                marker: { color: ['#51cf66', '#ff6b6b', '#ffa500', '#ffd93d', '#9fbcff'] }
+            }], {
+                paper_bgcolor: 'rgba(0,0,0,0)',
+                plot_bgcolor: 'rgba(0,0,0,0)',
+                font: { color: '#cfd0ff' },
+                xaxis: { gridcolor: 'rgba(0,234,255,0.1)' },
+                yaxis: { gridcolor: 'rgba(0,234,255,0.1)' }
+            });
+        } catch (error) {
+            console.error('Error loading dashboard:', error);
+        }
+    }
+    
+    loadDashboard();
+    setInterval(loadDashboard, 30000); // Refresh every 30s
+</script>
+{% endblock %}

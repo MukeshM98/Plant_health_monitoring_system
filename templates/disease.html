@@ -1,0 +1,212 @@
+{% extends "base.html" %}
+
+{% block title %}Disease Analysis - Plant Health Monitor{% endblock %}
+
+{% block content %}
+<div class="container mx-auto px-4 max-w-7xl">
+    <h1 class="text-4xl font-bold mb-8 neon-text orbitron">Disease Analysis</h1>
+    
+    <!-- Upload Section -->
+    <div class="glass-card p-8 mb-8">
+        <h2 class="text-2xl font-semibold mb-6 neon-text">Upload Leaf Image</h2>
+        <div id="upload-area" class="border-2 border-dashed border-cyan-500/30 rounded-lg p-12 text-center cursor-pointer hover:border-cyan-500/50 transition">
+            <input type="file" id="image-input" accept="image/*" class="hidden">
+            <p class="text-2xl mb-4">📤</p>
+            <p class="text-lg mb-2">Drag and drop your image here</p>
+            <p class="text-sm text-gray-500">or click to browse</p>
+            <p class="text-xs text-gray-600 mt-4">Supported: PNG, JPG, JPEG (Max 16MB)</p>
+        </div>
+        <div id="upload-progress" class="hidden mt-4">
+            <div class="skeleton h-2 rounded-full"></div>
+            <p class="text-sm text-gray-500 mt-2">Analyzing image...</p>
+        </div>
+    </div>
+    
+    <!-- Results Section -->
+    <div id="results-section" class="hidden">
+        <!-- Prediction Card -->
+        <div class="glass-card p-6 mb-6">
+            <div class="flex items-center justify-between mb-4">
+                <h2 class="text-2xl font-semibold neon-text">Prediction</h2>
+                <span id="prediction-badge" class="px-4 py-2 rounded-full text-sm font-semibold"></span>
+            </div>
+            <p class="text-3xl font-bold mb-2" id="prediction-label">--</p>
+            <p class="text-gray-400 mb-4">Confidence: <span id="prediction-confidence" class="neon-text">--</span></p>
+            <p class="text-sm text-gray-500" id="prediction-reasoning"></p>
+        </div>
+        
+        <!-- Visualizations -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+            <div class="glass-card p-6">
+                <h3 class="text-lg font-semibold mb-4 neon-text">Original Image</h3>
+                <img id="original-image" src="" alt="Original" class="w-full rounded-lg">
+            </div>
+            <div class="glass-card p-6">
+                <h3 class="text-lg font-semibold mb-4 neon-text">Grad-CAM Overlay</h3>
+                <img id="gradcam-image" src="" alt="Grad-CAM" class="w-full rounded-lg">
+            </div>
+        </div>
+        
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+            <div class="glass-card p-6">
+                <h3 class="text-lg font-semibold mb-4 neon-text">SHAP Explanations</h3>
+                <img id="shap-image" src="" alt="SHAP" class="w-full rounded-lg">
+            </div>
+            <div class="glass-card p-6">
+                <h3 class="text-lg font-semibold mb-4 neon-text">Top Class Probabilities</h3>
+                <img id="prob-chart" src="" alt="Probability Chart" class="w-full rounded-lg">
+            </div>
+        </div>
+        
+        <!-- Metrics -->
+        <div class="glass-card p-6 mb-6">
+            <h3 class="text-lg font-semibold mb-4 neon-text">Color & Texture Metrics</h3>
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+                <div class="p-4 rounded border border-cyan-900/30">
+                    <p class="text-xs text-gray-500 mb-1">Green Ratio</p>
+                    <p class="text-xl font-bold" id="metric-green">--</p>
+                </div>
+                <div class="p-4 rounded border border-cyan-900/30">
+                    <p class="text-xs text-gray-500 mb-1">Brown Ratio</p>
+                    <p class="text-xl font-bold" id="metric-brown">--</p>
+                </div>
+                <div class="p-4 rounded border border-cyan-900/30">
+                    <p class="text-xs text-gray-500 mb-1">Edge Density</p>
+                    <p class="text-xl font-bold" id="metric-edges">--</p>
+                </div>
+                <div class="p-4 rounded border border-cyan-900/30">
+                    <p class="text-xs text-gray-500 mb-1">Affected Area</p>
+                    <p class="text-xl font-bold" id="metric-affected">--</p>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Actions -->
+        <div class="glass-card p-6 flex flex-wrap gap-4">
+            <a id="download-pdf" href="#" class="btn-neon" download>📄 Download PDF Report</a>
+            <button class="btn-neon" onclick="flagAsInfected()">🚩 Flag as Infected</button>
+            <button class="btn-neon" onclick="assignToZone()">📍 Assign to Zone</button>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    const uploadArea = document.getElementById('upload-area');
+    const imageInput = document.getElementById('image-input');
+    const resultsSection = document.getElementById('results-section');
+    let currentResultId = null;
+    
+    uploadArea.addEventListener('click', () => imageInput.click());
+    uploadArea.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        uploadArea.classList.add('border-cyan-500');
+    });
+    uploadArea.addEventListener('dragleave', () => {
+        uploadArea.classList.remove('border-cyan-500');
+    });
+    uploadArea.addEventListener('drop', (e) => {
+        e.preventDefault();
+        uploadArea.classList.remove('border-cyan-500');
+        const files = e.dataTransfer.files;
+        if (files.length > 0) handleFile(files[0]);
+    });
+    
+    imageInput.addEventListener('change', (e) => {
+        if (e.target.files.length > 0) handleFile(e.target.files[0]);
+    });
+    
+    async function handleFile(file) {
+        if (!file.type.startsWith('image/')) {
+            showToast('Please upload an image file', 'error');
+            return;
+        }
+        
+        const formData = new FormData();
+        formData.append('image', file);
+        
+        document.getElementById('upload-progress').classList.remove('hidden');
+        resultsSection.classList.add('hidden');
+        
+        try {
+            const response = await fetch('/api/predict', {
+                method: 'POST',
+                body: formData
+            });
+            
+            const data = await response.json();
+            
+            if (!response.ok) {
+                throw new Error(data.error || 'Prediction failed');
+            }
+            
+            displayResults(data);
+            document.getElementById('upload-progress').classList.add('hidden');
+            
+        } catch (error) {
+            showToast(error.message, 'error');
+            document.getElementById('upload-progress').classList.add('hidden');
+        }
+    }
+    
+    function displayResults(data) {
+        currentResultId = data.id;
+        
+        // Prediction
+        document.getElementById('prediction-label').textContent = data.prediction;
+        document.getElementById('prediction-confidence').textContent = (data.confidence * 100).toFixed(1) + '%';
+        document.getElementById('prediction-reasoning').textContent = data.explanations.reasoning;
+        
+        // Badge
+        const badge = document.getElementById('prediction-badge');
+        if (data.confidence > 0.85) {
+            badge.textContent = '⚠️ High Risk';
+            badge.className = 'px-4 py-2 rounded-full text-sm font-semibold bg-red-500/20 text-red-400 border border-red-500/30';
+        } else {
+            badge.textContent = '✓ Detected';
+            badge.className = 'px-4 py-2 rounded-full text-sm font-semibold bg-cyan-500/20 text-cyan-400 border border-cyan-500/30';
+        }
+        
+        // Images
+        document.getElementById('original-image').src = data.assets.overlay_gradcam.replace('gradcam', 'original').split('_')[0] + 'original.jpg';
+        document.getElementById('gradcam-image').src = data.assets.overlay_gradcam;
+        document.getElementById('shap-image').src = data.assets.overlay_shap;
+        document.getElementById('prob-chart').src = data.assets.prob_bar;
+        
+        // Metrics
+        document.getElementById('metric-green').textContent = (data.color_stats.green_ratio * 100).toFixed(1) + '%';
+        document.getElementById('metric-brown').textContent = (data.color_stats.brown_ratio * 100).toFixed(1) + '%';
+        document.getElementById('metric-edges').textContent = (data.texture_metrics.edge_density * 100).toFixed(1) + '%';
+        document.getElementById('metric-affected').textContent = (data.affected_area_pct * 100).toFixed(1) + '%';
+        
+        // PDF link
+        document.getElementById('download-pdf').href = data.report_pdf;
+        
+        resultsSection.classList.remove('hidden');
+        resultsSection.scrollIntoView({ behavior: 'smooth' });
+    }
+    
+    function flagAsInfected() {
+        if (currentResultId) {
+            showToast('Flagged as infected', 'success');
+        }
+    }
+    
+    function assignToZone() {
+        const zoneId = prompt('Enter Zone ID:');
+        if (zoneId && currentResultId) {
+            fetch('/api/fusion/apply_to_zone', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    zone_id: zoneId,
+                    analysis_type: 'disease',
+                    analysis_id: currentResultId
+                })
+            }).then(() => showToast('Assigned to zone', 'success'));
+        }
+    }
+</script>
+{% endblock %}
+

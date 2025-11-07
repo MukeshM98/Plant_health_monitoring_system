@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+
+{% block title %}Reports - Plant Health Monitor{% endblock %}
+
+{% block content %}
+<div class="container mx-auto px-4">
+    <h1 class="text-4xl font-bold mb-8 neon-text orbitron">Reports</h1>
+    
+    <!-- Search -->
+    <div class="glass-card p-4 mb-6">
+        <input type="text" id="search-input" placeholder="Search reports..." class="w-full bg-gray-800 border border-cyan-500/30 rounded px-4 py-2 text-cyan-400 focus:outline-none focus:border-cyan-500">
+    </div>
+    
+    <!-- Reports List -->
+    <div id="reports-list" class="space-y-4">
+        <div class="skeleton h-20 rounded-lg"></div>
+        <div class="skeleton h-20 rounded-lg"></div>
+        <div class="skeleton h-20 rounded-lg"></div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    async function loadReports() {
+        try {
+            const response = await fetch('/api/reports/list');
+            const data = await response.json();
+            
+            const list = document.getElementById('reports-list');
+            
+            if (data.reports && data.reports.length > 0) {
+                list.innerHTML = data.reports.map(report => `
+                    <div class="glass-card p-6 flex items-center justify-between">
+                        <div>
+                            <h3 class="text-lg font-semibold neon-text">${report.module.charAt(0).toUpperCase() + report.module.slice(1)} Report</h3>
+                            <p class="text-sm text-gray-400">${new Date(report.created_at).toLocaleString()}</p>
+                        </div>
+                        <a href="${report.path}" target="_blank" class="btn-neon">📄 View PDF</a>
+                    </div>
+                `).join('');
+            } else {
+                list.innerHTML = '<p class="text-gray-500 text-center py-8">No reports available</p>';
+            }
+        } catch (error) {
+            document.getElementById('reports-list').innerHTML = '<p class="text-red-400 text-center py-8">Error loading reports</p>';
+        }
+    }
+    
+    loadReports();
+    
+    document.getElementById('search-input').addEventListener('input', function(e) {
+        const search = e.target.value.toLowerCase();
+        const items = document.querySelectorAll('#reports-list > div');
+        items.forEach(item => {
+            const text = item.textContent.toLowerCase();
+            item.style.display = text.includes(search) ? '' : 'none';
+        });
+    });
+</script>
+{% endblock %}

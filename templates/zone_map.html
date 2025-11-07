@@ -1,0 +1,140 @@
+{% extends "base.html" %}
+
+{% block title %}Zone Map - Plant Health Monitor{% endblock %}
+
+{% block content %}
+<div class="container mx-auto px-4">
+    <h1 class="text-4xl font-bold mb-8 neon-text orbitron">Campus Zone Map</h1>
+    
+    <!-- Controls -->
+    <div class="glass-card p-4 mb-6 flex flex-wrap items-center gap-4">
+        <select id="zone-filter" class="bg-gray-800 border border-cyan-500/30 rounded px-4 py-2 text-cyan-400">
+            <option value="">All Zones</option>
+            <option value="Excellent">Excellent</option>
+            <option value="Good">Good</option>
+            <option value="Watch">Watch</option>
+            <option value="Critical">Critical</option>
+        </select>
+        <input type="range" id="time-slider" min="0" max="7" value="0" class="flex-1 max-w-md">
+        <span id="time-label" class="text-sm text-gray-400">Today</span>
+    </div>
+    
+    <!-- Map -->
+    <div class="glass-card p-6 mb-6">
+        <div id="zone-map" style="height: 600px; border-radius: 0.5rem;"></div>
+    </div>
+    
+    <!-- Zone Details -->
+    <div id="zone-details" class="glass-card p-6 hidden">
+        <h3 class="text-2xl font-semibold mb-4 neon-text" id="zone-name">Zone Details</h3>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div>
+                <h4 class="text-lg font-semibold mb-2">Zone Health Score</h4>
+                <p class="text-3xl font-bold" id="zone-score">--</p>
+                <p class="text-sm text-gray-400" id="zone-category">--</p>
+            </div>
+            <div>
+                <h4 class="text-lg font-semibold mb-2">Latest IoT Reading</h4>
+                <div class="space-y-2 text-sm" id="iot-reading">
+                    <p>Loading...</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    // Initialize map
+    const map = L.map('zone-map').setView([12.9716, 77.5946], 15); // Default to a campus location
+    
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '© OpenStreetMap contributors'
+    }).addTo(map);
+    
+    // Demo zones (would be loaded from API)
+    const zones = [
+        { id: 'A-1', name: 'Zone A-1', lat: 12.9716, lng: 77.5946, score: 85, category: 'Excellent' },
+        { id: 'A-2', name: 'Zone A-2', lat: 12.9720, lng: 77.5950, score: 72, category: 'Good' },
+        { id: 'B-1', name: 'Zone B-1', lat: 12.9712, lng: 77.5942, score: 58, category: 'Watch' },
+        { id: 'B-2', name: 'Zone B-2', lat: 12.9718, lng: 77.5948, score: 45, category: 'Critical' },
+    ];
+    
+    const markers = {};
+    
+    function getColorForScore(score) {
+        if (score >= 85) return '#51cf66';
+        if (score >= 70) return '#4ecdc4';
+        if (score >= 55) return '#ffd93d';
+        return '#ff6b6b';
+    }
+    
+    function addZoneMarkers() {
+        zones.forEach(zone => {
+            const marker = L.circleMarker([zone.lat, zone.lng], {
+                radius: 15,
+                fillColor: getColorForScore(zone.score),
+                color: '#00eaff',
+                weight: 2,
+                opacity: 1,
+                fillOpacity: 0.8
+            }).addTo(map);
+            
+            marker.bindPopup(`
+                <div class="text-dark">
+                    <h4 class="font-bold">${zone.name}</h4>
+                    <p>Score: ${zone.score}</p>
+                    <p>Category: ${zone.category}</p>
+                    <button onclick="showZoneDetails('${zone.id}')" class="mt-2 px-3 py-1 bg-blue-500 text-white rounded">Details</button>
+                </div>
+            `);
+            
+            markers[zone.id] = { marker, zone };
+        });
+    }
+    
+    addZoneMarkers();
+    
+    window.showZoneDetails = async function(zoneId) {
+        const zone = zones.find(z => z.id === zoneId);
+        if (!zone) return;
+        
+        document.getElementById('zone-name').textContent = zone.name;
+        document.getElementById('zone-score').textContent = zone.score;
+        document.getElementById('zone-category').textContent = zone.category;
+        
+        try {
+            const response = await fetch(`/api/iot/latest?zone_id=${zoneId}`);
+            const iot = await response.json();
+            
+            if (iot.moisture !== undefined) {
+                document.getElementById('iot-reading').innerHTML = `
+                    <p>Moisture: ${iot.moisture.toFixed(1)}%</p>
+                    <p>Temperature: ${iot.temperature.toFixed(1)}°C</p>
+                    <p>Humidity: ${iot.humidity.toFixed(1)}%</p>
+                    <p>Light: ${iot.light.toFixed(1)} lux</p>
+                `;
+            } else {
+                document.getElementById('iot-reading').innerHTML = '<p class="text-gray-500">No IoT data available</p>';
+            }
+        } catch (error) {
+            document.getElementById('iot-reading').innerHTML = '<p class="text-red-400">Error loading IoT data</p>';
+        }
+        
+        document.getElementById('zone-details').classList.remove('hidden');
+    };
+    
+    document.getElementById('zone-filter').addEventListener('change', function() {
+        const filter = this.value;
+        Object.values(markers).forEach(({ marker, zone }) => {
+            if (!filter || zone.category === filter) {
+                map.addLayer(marker);
+            } else {
+                map.removeLayer(marker);
+            }
+        });
+    });
+</script>
+{% endblock %}
+

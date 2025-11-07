@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}AI-Powered Campus Plant Health Monitor{% endblock %}</title>
+    
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;800&family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- Tailwind CSS via CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Plotly -->
+    <script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
+    
+    <!-- Leaflet -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    
+    <style>
+        :root {
+            --bg-dark: #0a0f1f;
+            --bg-darker: #050812;
+            --neon-primary: #00eaff;
+            --neon-secondary: #9fbcff;
+            --neon-purple: #b794f6;
+            --text-primary: #cfd0ff;
+            --text-secondary: #9ca3af;
+        }
+        
+        body {
+            background: var(--bg-dark);
+            color: var(--text-primary);
+            font-family: 'Poppins', sans-serif;
+            min-height: 100vh;
+            background-image: 
+                radial-gradient(circle at 20% 50%, rgba(0, 234, 255, 0.05) 0%, transparent 50%),
+                radial-gradient(circle at 80% 80%, rgba(159, 188, 255, 0.05) 0%, transparent 50%);
+        }
+        
+        .glass-card {
+            background: rgba(15, 20, 35, 0.6);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border: 1px solid rgba(0, 234, 255, 0.2);
+            border-radius: 1rem;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3),
+                        0 0 0 1px rgba(0, 234, 255, 0.1) inset;
+            transition: all 0.3s ease;
+        }
+        
+        .glass-card:hover {
+            border-color: rgba(0, 234, 255, 0.4);
+            box-shadow: 0 8px 32px rgba(0, 234, 255, 0.2),
+                        0 0 20px rgba(0, 234, 255, 0.1);
+            transform: translateY(-2px);
+        }
+        
+        .neon-glow {
+            text-shadow: 0 0 10px var(--neon-primary),
+                         0 0 20px var(--neon-primary),
+                         0 0 30px var(--neon-primary);
+        }
+        
+        .neon-text {
+            color: var(--neon-primary);
+        }
+        
+        .btn-neon {
+            background: rgba(0, 234, 255, 0.1);
+            border: 1px solid var(--neon-primary);
+            color: var(--neon-primary);
+            padding: 0.75rem 1.5rem;
+            border-radius: 0.5rem;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            cursor: pointer;
+        }
+        
+        .btn-neon:hover {
+            background: rgba(0, 234, 255, 0.2);
+            box-shadow: 0 0 20px rgba(0, 234, 255, 0.4);
+            transform: translateY(-2px);
+        }
+        
+        .skeleton {
+            background: linear-gradient(90deg, 
+                rgba(15, 20, 35, 0.6) 25%, 
+                rgba(0, 234, 255, 0.1) 50%, 
+                rgba(15, 20, 35, 0.6) 75%);
+            background-size: 200% 100%;
+            animation: loading 1.5s infinite;
+        }
+        
+        @keyframes loading {
+            0% { background-position: 200% 0; }
+            100% { background-position: -200% 0; }
+        }
+        
+        .toast {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 9999;
+            padding: 1rem 1.5rem;
+            border-radius: 0.5rem;
+            backdrop-filter: blur(10px);
+            animation: slideIn 0.3s ease;
+        }
+        
+        @keyframes slideIn {
+            from {
+                transform: translateX(100%);
+                opacity: 0;
+            }
+            to {
+                transform: translateX(0);
+                opacity: 1;
+            }
+        }
+        
+        .toast.success {
+            background: rgba(81, 207, 102, 0.2);
+            border: 1px solid #51cf66;
+            color: #51cf66;
+        }
+        
+        .toast.error {
+            background: rgba(255, 107, 107, 0.2);
+            border: 1px solid #ff6b6b;
+            color: #ff6b6b;
+        }
+        
+        nav {
+            background: rgba(10, 15, 31, 0.8);
+            backdrop-filter: blur(10px);
+            border-bottom: 1px solid rgba(0, 234, 255, 0.2);
+        }
+        
+        nav a {
+            color: var(--text-primary);
+            transition: color 0.3s ease;
+        }
+        
+        nav a:hover {
+            color: var(--neon-primary);
+            text-shadow: 0 0 10px var(--neon-primary);
+        }
+    </style>
+    
+    {% block extra_head %}{% endblock %}
+</head>
+<body>
+    <!-- Navigation -->
+    <nav class="fixed top-0 left-0 right-0 z-50">
+        <div class="container mx-auto px-4 py-4">
+            <div class="flex items-center justify-between">
+                <a href="/" class="text-2xl font-bold neon-text orbitron">🌱 Plant Health AI</a>
+                <div class="hidden md:flex space-x-6">
+                    <a href="/" class="hover:text-cyan-400 transition">Dashboard</a>
+                    <a href="/disease" class="hover:text-cyan-400 transition">Disease Analysis</a>
+                    <a href="/spectral" class="hover:text-cyan-400 transition">Spectral Analysis</a>
+                    <a href="/zones" class="hover:text-cyan-400 transition">Zone Map</a>
+                    <a href="/reports" class="hover:text-cyan-400 transition">Reports</a>
+                    <a href="/about" class="hover:text-cyan-400 transition">About</a>
+                </div>
+                <button class="md:hidden text-cyan-400" id="mobile-menu-btn">☰</button>
+            </div>
+            <div class="hidden md:hidden mt-4" id="mobile-menu">
+                <div class="flex flex-col space-y-2">
+                    <a href="/" class="py-2">Dashboard</a>
+                    <a href="/disease" class="py-2">Disease Analysis</a>
+                    <a href="/spectral" class="py-2">Spectral Analysis</a>
+                    <a href="/zones" class="py-2">Zone Map</a>
+                    <a href="/reports" class="py-2">Reports</a>
+                    <a href="/about" class="py-2">About</a>
+                </div>
+            </div>
+        </div>
+    </nav>
+    
+    <!-- Main Content -->
+    <main class="pt-24 pb-12">
+        {% block content %}{% endblock %}
+    </main>
+    
+    <!-- Footer -->
+    <footer class="text-center py-8 text-gray-500 border-t border-cyan-900/30">
+        <p class="text-sm">© 2025 AI-Powered Campus Plant Health Monitor | Batch 03 – Dept. of AI</p>
+        <p class="text-xs mt-2">Guided by Mr. R. Roshan Joshua</p>
+    </footer>
+    
+    <!-- Toast Container -->
+    <div id="toast-container"></div>
+    
+    <!-- Scripts -->
+    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+    {% block extra_scripts %}{% endblock %}
+    
+    <script>
+        // Mobile menu toggle
+        document.getElementById('mobile-menu-btn')?.addEventListener('click', function() {
+            const menu = document.getElementById('mobile-menu');
+            menu.classList.toggle('hidden');
+        });
+        
+        // Toast notification system
+        window.showToast = function(message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            toast.className = `toast ${type}`;
+            toast.textContent = message;
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        };
+    </script>
+</body>
+</html>

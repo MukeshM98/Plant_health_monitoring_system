@@ -1,0 +1,199 @@
+{% extends "base.html" %}
+
+{% block title %}Spectral Analysis - Plant Health Monitor{% endblock %}
+
+{% block content %}
+<div class="container mx-auto px-4 max-w-7xl">
+    <h1 class="text-4xl font-bold mb-8 neon-text orbitron">Spectral NDVI Analysis</h1>
+    
+    <!-- Upload Section -->
+    <div class="glass-card p-8 mb-8">
+        <h2 class="text-2xl font-semibold mb-6 neon-text">Upload Spectral Image</h2>
+        <div id="upload-area" class="border-2 border-dashed border-cyan-500/30 rounded-lg p-12 text-center cursor-pointer hover:border-cyan-500/50 transition">
+            <input type="file" id="image-input" accept="image/*" class="hidden">
+            <p class="text-2xl mb-4">🛰️</p>
+            <p class="text-lg mb-2">Drag and drop your image here</p>
+            <p class="text-sm text-gray-500">or click to browse</p>
+            <p class="text-xs text-gray-600 mt-4">Supported: PNG, JPG, JPEG (Max 16MB)</p>
+        </div>
+        <div class="mt-4">
+            <label class="flex items-center space-x-2 text-sm">
+                <input type="checkbox" id="has-nir" class="rounded">
+                <span>Image has NIR channel (4+ bands)</span>
+            </label>
+        </div>
+        <div id="upload-progress" class="hidden mt-4">
+            <div class="skeleton h-2 rounded-full"></div>
+            <p class="text-sm text-gray-500 mt-2">Analyzing NDVI...</p>
+        </div>
+    </div>
+    
+    <!-- Results Section -->
+    <div id="results-section" class="hidden">
+        <!-- Summary Cards -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
+            <div class="glass-card p-6">
+                <h3 class="text-gray-400 text-sm mb-2">Average NDVI</h3>
+                <p class="text-3xl font-bold neon-text" id="avg-ndvi">--</p>
+            </div>
+            <div class="glass-card p-6">
+                <h3 class="text-gray-400 text-sm mb-2">Classification</h3>
+                <p class="text-2xl font-bold" id="classification">--</p>
+            </div>
+            <div class="glass-card p-6">
+                <h3 class="text-gray-400 text-sm mb-2">Health Status</h3>
+                <p class="text-xl" id="health-status">--</p>
+            </div>
+        </div>
+        
+        <!-- Visualizations -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+            <div class="glass-card p-6">
+                <h3 class="text-lg font-semibold mb-4 neon-text">NDVI Heatmap</h3>
+                <img id="ndvi-heatmap" src="" alt="NDVI Heatmap" class="w-full rounded-lg">
+            </div>
+            <div class="glass-card p-6">
+                <h3 class="text-lg font-semibold mb-4 neon-text">NDVI Histogram</h3>
+                <img id="ndvi-hist" src="" alt="NDVI Histogram" class="w-full rounded-lg">
+            </div>
+        </div>
+        
+        <div class="glass-card p-6 mb-6">
+            <h3 class="text-lg font-semibold mb-4 neon-text">Area Distribution</h3>
+            <img id="ndvi-pie" src="" alt="Area Pie Chart" class="w-full max-w-md mx-auto rounded-lg">
+        </div>
+        
+        <!-- Area Breakdown -->
+        <div class="glass-card p-6 mb-6">
+            <h3 class="text-lg font-semibold mb-4 neon-text">Area Breakdown</h3>
+            <div class="grid grid-cols-3 gap-4">
+                <div class="text-center p-4 rounded border border-green-500/30 bg-green-500/10">
+                    <p class="text-2xl font-bold text-green-400" id="healthy-pct">--</p>
+                    <p class="text-sm text-gray-400">Healthy</p>
+                </div>
+                <div class="text-center p-4 rounded border border-yellow-500/30 bg-yellow-500/10">
+                    <p class="text-2xl font-bold text-yellow-400" id="moderate-pct">--</p>
+                    <p class="text-sm text-gray-400">Moderate</p>
+                </div>
+                <div class="text-center p-4 rounded border border-red-500/30 bg-red-500/10">
+                    <p class="text-2xl font-bold text-red-400" id="stressed-pct">--</p>
+                    <p class="text-sm text-gray-400">Stressed</p>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Reasoning -->
+        <div class="glass-card p-6 mb-6">
+            <h3 class="text-lg font-semibold mb-4 neon-text">Analytical Reasoning</h3>
+            <p class="text-gray-300" id="reasoning"></p>
+        </div>
+        
+        <!-- Actions -->
+        <div class="glass-card p-6 flex flex-wrap gap-4">
+            <a id="download-pdf" href="#" class="btn-neon" download>📄 Download PDF Report</a>
+            <button class="btn-neon" onclick="applyToZone()">📍 Apply to Zone Map</button>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    const uploadArea = document.getElementById('upload-area');
+    const imageInput = document.getElementById('image-input');
+    const resultsSection = document.getElementById('results-section');
+    let currentResultId = null;
+    
+    uploadArea.addEventListener('click', () => imageInput.click());
+    uploadArea.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        uploadArea.classList.add('border-cyan-500');
+    });
+    uploadArea.addEventListener('dragleave', () => {
+        uploadArea.classList.remove('border-cyan-500');
+    });
+    uploadArea.addEventListener('drop', (e) => {
+        e.preventDefault();
+        uploadArea.classList.remove('border-cyan-500');
+        const files = e.dataTransfer.files;
+        if (files.length > 0) handleFile(files[0]);
+    });
+    
+    imageInput.addEventListener('change', (e) => {
+        if (e.target.files.length > 0) handleFile(e.target.files[0]);
+    });
+    
+    async function handleFile(file) {
+        const formData = new FormData();
+        formData.append('image', file);
+        formData.append('has_nir', document.getElementById('has-nir').checked);
+        
+        document.getElementById('upload-progress').classList.remove('hidden');
+        resultsSection.classList.add('hidden');
+        
+        try {
+            const response = await fetch('/api/spectral/analyze', {
+                method: 'POST',
+                body: formData
+            });
+            
+            const data = await response.json();
+            
+            if (!response.ok) {
+                throw new Error(data.error || 'Analysis failed');
+            }
+            
+            displayResults(data);
+            document.getElementById('upload-progress').classList.add('hidden');
+            
+        } catch (error) {
+            showToast(error.message, 'error');
+            document.getElementById('upload-progress').classList.add('hidden');
+        }
+    }
+    
+    function displayResults(data) {
+        currentResultId = data.id;
+        
+        document.getElementById('avg-ndvi').textContent = data.avg_ndvi.toFixed(3);
+        document.getElementById('classification').textContent = data.classification;
+        
+        const breakdown = data.area_breakdown;
+        document.getElementById('healthy-pct').textContent = (breakdown.healthy * 100).toFixed(1) + '%';
+        document.getElementById('moderate-pct').textContent = (breakdown.moderate * 100).toFixed(1) + '%';
+        document.getElementById('stressed-pct').textContent = (breakdown.stressed * 100).toFixed(1) + '%';
+        
+        let statusClass = 'text-green-400';
+        if (data.classification === 'Stressed') statusClass = 'text-red-400';
+        else if (data.classification === 'Moderate') statusClass = 'text-yellow-400';
+        document.getElementById('health-status').textContent = data.classification;
+        document.getElementById('health-status').className = `text-xl ${statusClass}`;
+        
+        document.getElementById('reasoning').textContent = data.explanations.reasoning;
+        
+        document.getElementById('ndvi-heatmap').src = data.assets.ndvi_heatmap;
+        document.getElementById('ndvi-hist').src = data.assets.ndvi_hist;
+        document.getElementById('ndvi-pie').src = data.assets.ndvi_pie;
+        
+        document.getElementById('download-pdf').href = data.report_pdf;
+        
+        resultsSection.classList.remove('hidden');
+        resultsSection.scrollIntoView({ behavior: 'smooth' });
+    }
+    
+    function applyToZone() {
+        const zoneId = prompt('Enter Zone ID:');
+        if (zoneId && currentResultId) {
+            fetch('/api/fusion/apply_to_zone', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    zone_id: zoneId,
+                    analysis_type: 'spectral',
+                    analysis_id: currentResultId
+                })
+            }).then(() => showToast('Applied to zone map', 'success'));
+        }
+    }
+</script>
+{% endblock %}

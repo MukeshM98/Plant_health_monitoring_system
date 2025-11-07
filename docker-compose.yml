@@ -1,0 +1,31 @@
+version: '3.8'
+
+services:
+  web:
+    build: .
+    ports:
+      - "5000:5000"
+    environment:
+      - DATABASE_URL=sqlite:///db/app.db
+      - SECRET_KEY=${SECRET_KEY:-dev-secret-key}
+      - UPLOAD_FOLDER=/app/static/img/uploads
+      - MODEL_PATH=/app/models/plant_model.pt
+      - LABELMAP_PATH=/app/models/labelmap.json
+    volumes:
+      - ./db:/app/db
+      - ./static:/app/static
+      - ./models:/app/models
+      - ./data:/app/data
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    restart: unless-stopped
+    volumes:
+      - redis_data:/data
+
+volumes:
+  redis_data:
+

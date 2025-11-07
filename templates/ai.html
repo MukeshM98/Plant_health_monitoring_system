@@ -1,0 +1,96 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="card glass p-4">
+  <h3 class="orbitron neon-text">AI Disease Detection</h3>
+  <form id="predictForm" class="mt-3">
+    <input class="form-control" type="file" id="image" name="image" accept="image/*" required>
+    <button class="btn btn-neon mt-3" type="submit">Analyze</button>
+  </form>
+  <div id="result" class="mt-4"></div>
+  <a id="reportBtn" class="btn btn-neon mt-2" href="#" target="_blank" style="display:none;">📄 Download Report</a>
+  <div class="row g-3 mt-2" id="evidence" style="display:none;">
+    <div class="col-md-12">
+      <div class="card glass p-3">
+        <h6 class="neon-text">Grad-CAM (Decision Evidence)</h6>
+        <img id="gradcam" class="img-fluid"/>
+      </div>
+    </div>
+    <div class="col-md-6">
+      <div class="card glass p-3">
+        <h6 class="neon-text">Edges (Lesion Boundaries)</h6>
+        <img id="edges" class="img-fluid"/>
+      </div>
+    </div>
+    <div class="col-md-6">
+      <div class="card glass p-3">
+        <h6 class="neon-text">Color Segments</h6>
+        <img id="segments" class="img-fluid"/>
+      </div>
+    </div>
+    <div class="col-md-6">
+      <div class="card glass p-3">
+        <h6 class="neon-text">Excess Green (Chlorosis)</h6>
+        <img id="exg" class="img-fluid"/>
+      </div>
+    </div>
+    <div class="col-md-6">
+      <div class="card glass p-3">
+        <h6 class="neon-text">Brown Index (Necrosis)</h6>
+        <img id="brown" class="img-fluid"/>
+      </div>
+    </div>
+    <div class="col-12">
+      <div class="card glass p-3">
+        <h6 class="neon-text">Color Statistics</h6>
+        <canvas id="colorChart"></canvas>
+      </div>
+    </div>
+    <div class="col-12">
+      <div class="card glass p-3">
+        <h6 class="neon-text">Top-3 Predictions</h6>
+        <canvas id="top3Chart"></canvas>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+document.getElementById('predictForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const fd = new FormData();
+  const file = document.getElementById('image').files[0];
+  if (!file) return;
+  fd.append('image', file);
+  const res = await fetch('/api/predict', { method: 'POST', body: fd });
+  const data = await res.json();
+  document.getElementById('result').innerHTML = `<div class="alert alert-dark neon-border">Prediction: <b>${data.prediction||'-'}</b> | Confidence: <b>${data.confidence||'-'}</b><br><small>${(data.reasons||[]).join(' ')}</small></div>`;
+  if (data.report_url){
+    const btn = document.getElementById('reportBtn');
+    btn.style.display='inline-block';
+    btn.href = data.report_url;
+  }
+  if (data.evidence){
+    document.getElementById('evidence').style.display='block';
+    if (data.evidence.gradcam_url){ document.getElementById('gradcam').src = data.evidence.gradcam_url; }
+    document.getElementById('edges').src = data.evidence.edges_map_url;
+    document.getElementById('segments').src = data.evidence.segments_url;
+    document.getElementById('exg').src = data.evidence.exg_map_url;
+    document.getElementById('brown').src = data.evidence.brown_map_url;
+    const ctx = document.getElementById('colorChart');
+    if (ctx){
+      const mean = data.evidence.mean_color_rgb || [0,0,0];
+      const std = data.evidence.std_color_rgb || [0,0,0];
+      new Chart(ctx, { type:'bar', data:{ labels:['R','G','B'], datasets:[
+        { label:'Mean', data:mean, backgroundColor:['#ff1744','#00e676','#2979ff'] },
+        { label:'StdDev', data:std, backgroundColor:['#ff8a80','#a7ffeb','#82b1ff'] },
+      ]}, options:{ plugins:{ legend:{ labels:{ color:'#b0c7ff' } } }, scales:{ x:{ ticks:{ color:'#9fb0ff'} }, y:{ ticks:{ color:'#9fb0ff'} } } });
+    }
+    const tctx = document.getElementById('top3Chart');
+    if (tctx && Array.isArray(data.evidence.top3)){
+      new Chart(tctx, { type:'bar', data:{ labels: data.evidence.top3.map(x=>x.label), datasets:[{ label:'Confidence', data: data.evidence.top3.map(x=> (x.prob*100).toFixed(1)), backgroundColor:'#2979ff' }]}, options:{ plugins:{ legend:{ labels:{ color:'#b0c7ff' } } }, scales:{ x:{ ticks:{ color:'#9fb0ff'} }, y:{ ticks:{ color:'#9fb0ff'}, suggestedMax:100 } } });
+    }
+  }
+});
+</script>
+{% endblock %}
+
+

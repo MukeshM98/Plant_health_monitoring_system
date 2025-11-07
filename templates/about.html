@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+
+{% block title %}About - Plant Health Monitor{% endblock %}
+
+{% block content %}
+<div class="container mx-auto px-4 max-w-4xl">
+    <h1 class="text-4xl font-bold mb-8 neon-text orbitron">About</h1>
+    
+    <div class="glass-card p-8 mb-6">
+        <h2 class="text-2xl font-semibold mb-4 neon-text">Project Abstract</h2>
+        <p class="text-gray-300 leading-relaxed mb-4">
+            The AI-Powered Campus Plant Health Monitor is a comprehensive full-stack web application 
+            that leverages advanced machine learning and computer vision techniques to monitor and 
+            analyze plant health in campus environments. The system combines disease detection from 
+            leaf images, spectral NDVI analysis from drone/satellite imagery, and IoT sensor data 
+            to provide a holistic view of plant health across different zones.
+        </p>
+        <p class="text-gray-300 leading-relaxed">
+            Key features include explainable AI with Grad-CAM and SHAP visualizations, multi-factor 
+            fusion for zone health scoring, automated PDF report generation, and a stunning 
+            neon-themed user interface with real-time monitoring capabilities.
+        </p>
+    </div>
+    
+    <div class="glass-card p-8 mb-6">
+        <h2 class="text-2xl font-semibold mb-4 neon-text">Technology Stack</h2>
+        <div class="grid grid-cols-2 md:grid-cols-3 gap-4">
+            <div class="p-4 rounded border border-cyan-900/30">
+                <p class="font-semibold neon-text">Backend</p>
+                <p class="text-sm text-gray-400">Flask, SQLAlchemy</p>
+            </div>
+            <div class="p-4 rounded border border-cyan-900/30">
+                <p class="font-semibold neon-text">ML Framework</p>
+                <p class="text-sm text-gray-400">PyTorch, OpenCV</p>
+            </div>
+            <div class="p-4 rounded border border-cyan-900/30">
+                <p class="font-semibold neon-text">Explainability</p>
+                <p class="text-sm text-gray-400">Grad-CAM, SHAP</p>
+            </div>
+            <div class="p-4 rounded border border-cyan-900/30">
+                <p class="font-semibold neon-text">Frontend</p>
+                <p class="text-sm text-gray-400">TailwindCSS, Plotly.js</p>
+            </div>
+            <div class="p-4 rounded border border-cyan-900/30">
+                <p class="font-semibold neon-text">Mapping</p>
+                <p class="text-sm text-gray-400">Leaflet.js</p>
+            </div>
+            <div class="p-4 rounded border border-cyan-900/30">
+                <p class="font-semibold neon-text">Reports</p>
+                <p class="text-sm text-gray-400">ReportLab</p>
+            </div>
+        </div>
+    </div>
+    
+    <div class="glass-card p-8">
+        <h2 class="text-2xl font-semibold mb-4 neon-text">Team</h2>
+        <p class="text-gray-300 mb-4">Batch 03 – Department of AI</p>
+        <p class="text-gray-400 text-sm">Guided by: <span class="neon-text">Mr. R. Roshan Joshua</span></p>
+    </div>
+</div>
+{% endblock %}
+

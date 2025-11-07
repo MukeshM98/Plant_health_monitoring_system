@@ -1,0 +1,48 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="row g-4">
+  <div class="col-lg-6">
+    <div class="card glass p-4 h-100">
+      <h3 class="orbitron neon-text">Live Health Summary</h3>
+      <div class="d-flex gap-3 align-items-center mt-3">
+        <div class="status-dot status-green"></div>
+        <div>
+          <div class="fw-bold">Campus Status</div>
+          <div class="text-secondary">All systems nominal</div>
+        </div>
+      </div>
+      <canvas id="summaryChart" class="mt-4"></canvas>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="card glass p-4 h-100">
+      <h3 class="orbitron neon-text">Quick Actions</h3>
+      <div class="d-grid gap-2 mt-3">
+        <a class="btn btn-neon" href="/ai">Run Disease Detection</a>
+        <a class="btn btn-neon" href="/dashboard">Open IoT Dashboard</a>
+        <a class="btn btn-neon" href="/spectral">Analyze NDVI</a>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const ctx = document.getElementById('summaryChart');
+  if (!ctx) return;
+  new Chart(ctx, {
+    type: 'doughnut',
+    data: {
+      labels: ['Healthy', 'Warning', 'Critical'],
+      datasets: [{
+        data: [72, 20, 8],
+        backgroundColor: ['#00e5ff', '#ffaa00', '#ff1744'],
+        borderWidth: 0
+      }]
+    },
+    options: { plugins: { legend: { labels: { color: '#b0c7ff' } } } }
+  });
+});
+</script>
+{% endblock %}
+
+
